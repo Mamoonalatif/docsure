@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docsure"
+version = "0.1.0"
+description = "Receipt reader that knows when it is unsure"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-learn", "pillow"]
+
+[project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime", "pyarrow"]
+web = ["fastapi", "uvicorn", "python-multipart"]
+dev = ["pytest", "httpx", "ruff"]
+
+[project.scripts]
+docsure = "docsure.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+docsure = ["model.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
