@@ -1,4 +1,5 @@
 """RapidOCR (PaddleOCR models on ONNX Runtime, CPU). Two image views give two readings."""
+
 import math
 from functools import lru_cache
 from statistics import median
@@ -32,8 +33,11 @@ def straighten(quads: list) -> list[list[float]]:
 
     Each quad is [top-left, top-right, bottom-right, bottom-left]. Returns [x0, y0, x1, y1] boxes.
     """
-    angles = [math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) for q in quads
-              if math.dist(q[0], q[1]) > 2 * math.dist(q[0], q[3])]  # short boxes give noisy angles
+    angles = [
+        math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])
+        for q in quads
+        if math.dist(q[0], q[1]) > 2 * math.dist(q[0], q[3])
+    ]  # short boxes give noisy angles
     angle = median(angles) if angles else 0.0
     cos, sin = math.cos(-angle), math.sin(-angle)
     boxes = []
@@ -51,4 +55,7 @@ def read(image: Image.Image, view: str) -> list[dict]:
     result, _ = engine()(np.array(prepare(image, view))[:, :, ::-1])
     result = result or []
     boxes = straighten([[(float(x), float(y)) for x, y in box] for box, _, _ in result])
-    return [{"text": text, "conf": float(score), "box": box} for (_, text, score), box in zip(result, boxes)]
+    return [
+        {"text": text, "conf": float(score), "box": box}
+        for (_, text, score), box in zip(result, boxes, strict=True)
+    ]

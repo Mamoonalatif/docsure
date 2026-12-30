@@ -15,7 +15,8 @@ def test_keyword_extractor_reads_a_clean_receipt():
     r = receipt(1)
     got = keyword_extract(to_lines(r["views"]["plain"]))
     assert {k: got[k] for k in ("total", "subtotal", "tax")} == {
-        k: r["truth"][k] for k in ("total", "subtotal", "tax")}
+        k: r["truth"][k] for k in ("total", "subtotal", "tax")
+    }
 
 
 def test_end_to_end_evaluation_saves_a_usable_model(tmp_path):
@@ -42,7 +43,8 @@ def test_web_upload_and_review(tmp_path):
     from docsure.web import create_app
 
     fields = dict.fromkeys(["total", "subtotal", "tax", "service", "discount"])
-    fake = lambda image, model: {"fields": fields, "score": 0.1, "auto_approved": False, "notes": ["<x>"]}
+    def fake(image, model):
+        return {"fields": fields, "score": 0.1, "auto_approved": False, "notes": ["<x>"]}
     db = tmp_path / "q.sqlite"
     client = TestClient(create_app(db, model={}, reader=fake))
     buffer = io.BytesIO()

@@ -2,6 +2,7 @@
 
 total = subtotal + tax + service - discount, and the line items should add up to the subtotal.
 """
+
 import math
 from dataclasses import dataclass
 from itertools import product
@@ -27,7 +28,7 @@ def is_near(seen: float, wanted: float) -> bool:
     """True if `wanted` is one plausible OCR mistake away from `seen`."""
     a, b = str(int(seen)), str(int(wanted))
     if len(a) == len(b):
-        diff = [(x, y) for x, y in zip(a, b) if x != y]
+        diff = [(x, y) for x, y in zip(a, b, strict=False) if x != y]
         return len(diff) == 1 and diff[0] in CONFUSIONS
     short, long = sorted((a, b), key=len)
     return len(long) - len(short) == 1 and long == short + "0"
@@ -71,7 +72,7 @@ def solve(probs: dict[str, dict[float, float]], items: float | None, repair: boo
         names = [f for f in FIELDS if f != field]
         known = {v for v, _, _ in options[field]}
         for combo in product(*others):
-            v = {n: c[0] for n, c in zip(names, combo)}
+            v = {n: c[0] for n, c in zip(names, combo, strict=False)}
             extra = (v.get("tax") or 0) + (v.get("service") or 0) - (v.get("discount") or 0)
             if field == "total" and v["subtotal"] is not None:
                 wanted = v["subtotal"] + extra
@@ -83,21 +84,26 @@ def solve(probs: dict[str, dict[float, float]], items: float | None, repair: boo
                 continue
             if wanted <= 0 or wanted in known:
                 continue
-            near = [p for seen, p, edited in options[field] if seen is not None and not edited and is_near(seen, wanted)]
+            near = [
+                p
+                for seen, p, edited in options[field]
+                if seen is not None and not edited and is_near(seen, wanted)
+            ]
             if near:
                 options[field].append((wanted, max(near), True))
                 known.add(wanted)
 
     ranked_solutions = []
     for combo in product(*(options[f] for f in FIELDS)):
-        values = {f: c[0] for f, c in zip(FIELDS, combo)}
+        values = {f: c[0] for f, c in zip(FIELDS, combo, strict=False)}
         if values["total"] is None and any(c[0] is not None for c in options["total"]):
             continue
         score = sum(math.log(max(p, 1e-6)) for _, p, _ in combo) - EDIT_PENALTY * sum(e for _, _, e in combo)
         score += BONUS * (identity(values) is True) + BONUS * (items_match(values, items) is True)
         ranked_solutions.append((score, combo, values))
     ranked_solutions.sort(key=lambda t: -t[0])
-    head = lambda v: (v["total"], v["subtotal"], v["tax"])
+    def head(v):
+        return (v["total"], v["subtotal"], v["tax"])
 
     def margin_of(entry) -> float:
         rival = next((s for s, _, v in ranked_solutions if head(v) != head(entry[2])), entry[0] - 10)
@@ -109,5 +115,10 @@ def solve(probs: dict[str, dict[float, float]], items: float | None, repair: boo
     if any(c[2] for c in chosen[1]) and margin_of(chosen) < 1e-9:
         chosen = next(e for e in ranked_solutions if not any(c[2] for c in e[1]))
     score, combo, values = chosen
-    return Solution(values, {f: c[1] for f, c in zip(FIELDS, combo)}, score, margin_of(chosen),
-                    any(c[2] for c in combo))
+    return Solution(
+        values,
+        {f: c[1] for f, c in zip(FIELDS, combo, strict=True)},
+        score,
+        margin_of(chosen),
+        any(c[2] for c in combo),
+    )

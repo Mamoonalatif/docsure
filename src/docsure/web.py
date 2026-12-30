@@ -1,4 +1,5 @@
 """Local web app: upload a receipt, fix the ones DocSure is unsure about."""
+
 import io
 from html import escape
 from pathlib import Path
@@ -19,20 +20,31 @@ section{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}
 label{display:inline-block;margin:.25rem .75rem .25rem 0}input{width:8rem}"""
 
 
+def shown(value: float | None) -> str:
+    return "" if value is None else format(value, "g")
+
+
 def page(docs: list[dict]) -> str:
     cards = []
     for d in docs:
         inputs = "".join(
-            f'<label>{f} <input name="{f}" value="{"" if d["fields"][f] is None else format(d["fields"][f], "g")}">'
-            "</label>" for f in FIELDS)
+            f'<label>{f} <input name="{f}" value="{shown(d["fields"][f])}">'
+            "</label>"
+            for f in FIELDS
+        )
         notes = "".join(f"<li>{escape(n)}</li>" for n in d["notes"])
         cards.append(
-            f'<section><b>{escape(d["name"])}</b> — {d["status"]} (trust score {d["score"]:.2f})<ul>{notes}</ul>'
-            f'<form method="post" action="/review/{d["id"]}">{inputs}<button>Confirm</button></form></section>')
-    return (f"<!doctype html><meta charset=utf-8><title>DocSure</title><style>{STYLE}</style><h1>DocSure</h1>"
-            '<form method="post" action="/upload" enctype="multipart/form-data">'
-            '<input type="file" name="file" accept="image/*" required style="width:auto"> <button>Read receipt'
-            "</button></form>" + "".join(cards))
+            f"<section><b>{escape(d['name'])}</b> — {d['status']} "
+            f"(trust score {d['score']:.2f})<ul>{notes}</ul>"
+            f'<form method="post" action="/review/{d["id"]}">{inputs}'
+            "<button>Confirm</button></form></section>"
+        )
+    return (
+        f"<!doctype html><meta charset=utf-8><title>DocSure</title><style>{STYLE}</style><h1>DocSure</h1>"
+        '<form method="post" action="/upload" enctype="multipart/form-data">'
+        '<input type="file" name="file" accept="image/*" required style="width:auto"> <button>Read receipt'
+        "</button></form>" + "".join(cards)
+    )
 
 
 def create_app(db: Path = Path("docsure.sqlite"), model: dict | None = None, reader=read_image) -> FastAPI:

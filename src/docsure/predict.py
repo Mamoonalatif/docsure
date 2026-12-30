@@ -1,4 +1,5 @@
 """Read one receipt image with the shipped model."""
+
 import json
 from pathlib import Path
 

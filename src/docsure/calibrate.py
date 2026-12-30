@@ -1,4 +1,5 @@
 """Choosing the auto-approve threshold. A document is auto-approved when score >= threshold."""
+
 import math
 
 import numpy as np

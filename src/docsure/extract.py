@@ -1,4 +1,5 @@
 """Two independent field extractors over OCR lines: keyword rules and a learned ranker."""
+
 import re
 from dataclasses import dataclass
 
@@ -32,8 +33,12 @@ def has(name: str, text: str) -> bool:
 
 def candidates(lines: list[Line]) -> list[Candidate]:
     """Every amount on the receipt, described by its context."""
-    found = [(i, v, pos, len(vals)) for i, ln in enumerate(lines)
-             for vals in [find_amounts(ln.text)] for pos, v in enumerate(vals)]
+    found = [
+        (i, v, pos, len(vals))
+        for i, ln in enumerate(lines)
+        for vals in [find_amounts(ln.text)]
+        for pos, v in enumerate(vals)
+    ]
     if not found:
         return []
     values = [v for _, v, _, _ in found]
@@ -41,9 +46,10 @@ def candidates(lines: list[Line]) -> list[Candidate]:
     picked = keyword_extract(lines)
     items = item_sum(lines)
     present = set(values)
-    sums = {a + b for i, a in enumerate(values) for b in values[i + 1:]}
-    first_label = next((i for i, ln in enumerate(lines)
-                        if has("total", ln.text) or has("subtotal", ln.text)), len(lines))
+    sums = {a + b for i, a in enumerate(values) for b in values[i + 1 :]}
+    first_label = next(
+        (i for i, ln in enumerate(lines) if has("total", ln.text) or has("subtotal", ln.text)), len(lines)
+    )
     out = []
     for i, v, pos, n in found:
         line = lines[i]
@@ -51,15 +57,28 @@ def candidates(lines: list[Line]) -> list[Candidate]:
         prev_is_label = bool(prev) and not find_amounts(prev)
         f = [float(has(k, line.text)) for k in _PATTERNS]
         f += [float(prev_is_label and has(k, prev)) for k in _PATTERNS]
-        f += [float(has("total", line.text) and not has("subtotal", line.text) and not has("qty", line.text)),
-              line.y, float(pos == n - 1), line.conf, v / biggest, float(v == biggest),
-              min(values.count(v), 4) / 4, np.log10(v) / 9, i / len(lines)]
+        f += [
+            float(has("total", line.text) and not has("subtotal", line.text) and not has("qty", line.text)),
+            line.y,
+            float(pos == n - 1),
+            line.conf,
+            v / biggest,
+            float(v == biggest),
+            min(values.count(v), 4) / 4,
+            np.log10(v) / 9,
+            i / len(lines),
+        ]
         nxt = lines[i + 1].text if i + 1 < len(lines) else ""
         f += [float(picked[k] == v) for k in FIELDS]
         f += [float(has(k, nxt) and not find_amounts(nxt)) for k in FIELDS]
-        f += [float(items == v), float(v in sums), float(any(v + o in present for o in values)),
-              float(i >= first_label), sum(o > v for o in values) / len(values),
-              v / items if items and v <= 2 * items else 0.0]
+        f += [
+            float(items == v),
+            float(v in sums),
+            float(any(v + o in present for o in values)),
+            float(i >= first_label),
+            sum(o > v for o in values) / len(values),
+            v / items if items and v <= 2 * items else 0.0,
+        ]
         out.append(Candidate(v, line.conf, np.array(f, dtype=float)))
     return out
 
@@ -71,8 +90,12 @@ def keyword_extract(lines: list[Line]) -> dict[str, float | None]:
         for field in FIELDS:
             if not has(field, line.text):
                 continue
-            if field == "total" and (has("subtotal", line.text) or has("qty", line.text)
-                                     or has("discount", line.text) or has("tax", line.text)):
+            if field == "total" and (
+                has("subtotal", line.text)
+                or has("qty", line.text)
+                or has("discount", line.text)
+                or has("tax", line.text)
+            ):
                 continue
             vals = find_amounts(line.text)
             if not vals and i + 1 < len(lines):

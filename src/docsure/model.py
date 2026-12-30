@@ -1,4 +1,5 @@
 """Logistic regression stored as plain JSON weights (no pickle)."""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -41,10 +42,19 @@ class Trees:
     def fit(cls, x: np.ndarray, y: np.ndarray, n: int = 200, rate: float = 0.05) -> "Trees":
         if len(set(y.tolist())) < 2:
             return cls(10.0 if y[0] else -10.0, rate, [])
-        m = GradientBoostingClassifier(n_estimators=n, learning_rate=rate, max_depth=3, random_state=0).fit(x, y)
-        trees = [{"feature": t.feature.tolist(), "threshold": t.threshold.tolist(),
-                  "left": t.children_left.tolist(), "right": t.children_right.tolist(),
-                  "value": t.value[:, 0, 0].tolist()} for t in (e.tree_ for e in m.estimators_[:, 0])]
+        m = GradientBoostingClassifier(n_estimators=n, learning_rate=rate, max_depth=3, random_state=0).fit(
+            x, y
+        )
+        trees = [
+            {
+                "feature": t.feature.tolist(),
+                "threshold": t.threshold.tolist(),
+                "left": t.children_left.tolist(),
+                "right": t.children_right.tolist(),
+                "value": t.value[:, 0, 0].tolist(),
+            }
+            for t in (e.tree_ for e in m.estimators_[:, 0])
+        ]
         prior = y.mean()
         return cls(float(np.log(prior / (1 - prior))), rate, trees)
 

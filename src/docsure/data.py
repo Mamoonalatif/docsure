@@ -1,4 +1,5 @@
 """CORD v2 (CC BY 4.0): download, ground truth, and a cache of OCR readings."""
+
 import hashlib
 import http.client
 import json
@@ -44,7 +45,9 @@ def fetch(url: str, target: Path, attempts: int = 200) -> None:
     for attempt in range(attempts):
         have = part.stat().st_size if part.exists() else 0
         try:
-            request = urllib.request.Request(url, headers={"Range": f"bytes={have}-", "User-Agent": "docsure"})
+            request = urllib.request.Request(
+                url, headers={"Range": f"bytes={have}-", "User-Agent": "docsure"}
+            )
             with urllib.request.urlopen(request, timeout=60) as response:
                 resumed = response.status == 206
                 total = (have if resumed else 0) + int(response.headers["Content-Length"])
@@ -115,7 +118,11 @@ def cache_ocr(images: Path, cache: Path, delete_images: bool = False) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     todo = [p for p in sorted(images.glob("*.json")) if not (cache / p.name).exists()]
     for count, label in enumerate(todo, 1):
-        record, path, out = json.loads(label.read_text(encoding="utf-8")), label.with_suffix(".img"), cache / label.name
+        record, path, out = (
+            json.loads(label.read_text(encoding="utf-8")),
+            label.with_suffix(".img"),
+            cache / label.name,
+        )
         with Image.open(path) as image:
             record["views"] = {v: ocr.read(image, v) for v in ocr.VIEWS}
         out.with_suffix(".tmp").write_text(json.dumps(record), encoding="utf-8")

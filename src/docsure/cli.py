@@ -4,7 +4,9 @@ from pathlib import Path
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="docsure", description="Receipt reader that knows when it is unsure")
+    parser = argparse.ArgumentParser(
+        prog="docsure", description="Receipt reader that knows when it is unsure"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("download", help="fetch CORD v2 (2.3 GB)")
     p = sub.add_parser("unpack", help="turn the parquet files into images and labels (needs pyarrow)")
@@ -36,8 +38,13 @@ def main(argv: list[str] | None = None) -> None:
             from . import evaluate
             from .predict import MODEL_PATH
 
-            result = evaluate.run(data.load_records(args.data / "ocr"), Path("results"), args.seeds,
-                                  args.ranker_size, MODEL_PATH if args.save_model else None)
+            result = evaluate.run(
+                data.load_records(args.data / "ocr"),
+                Path("results"),
+                args.seeds,
+                args.ranker_size,
+                MODEL_PATH if args.save_model else None,
+            )
             print(evaluate.table(result))
     elif args.command == "extract":
         from PIL import Image

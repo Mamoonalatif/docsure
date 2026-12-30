@@ -1,4 +1,5 @@
 """Money parsing. Receipts use both '45.000' and '45,000' for forty-five thousand."""
+
 import re
 
 _TOKEN = re.compile(r"(?<![\w.,])(-?\s?(?:\d{1,3}(?:[.,]\s?\d{3})+|\d+)(?:[.,]\d{1,2})?)(?![\w%]|[.,]\d)")

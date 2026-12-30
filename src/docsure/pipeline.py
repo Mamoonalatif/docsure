@@ -1,4 +1,5 @@
 """From OCR readings to field values plus the features that say how far to trust them."""
+
 import numpy as np
 
 from .extract import candidates, item_sum, keyword_extract
@@ -34,7 +35,7 @@ def field_probs(cands, ranker) -> tuple[dict, dict]:
     if cands:
         x = np.array([c.features for c in cands])
         for f in FIELDS:
-            for c, p in zip(cands, ranker[f].prob(x)):
+            for c, p in zip(cands, ranker[f].prob(x), strict=False):
                 probs[f][c.value] = max(probs[f].get(c.value, 0.0), float(p))
         for c in cands:
             confs[c.value] = max(confs.get(c.value, 0.0), c.conf)
@@ -68,14 +69,18 @@ def read_document(views: dict[str, list[dict]], ranker: dict[str, Trees], repair
     keyword = keyword_extract(per_view["plain"][0])
     ident, matched = identity(best.values), items_match(best.values, items)
     features = {
-        "p_total": best.probs["total"], "p_subtotal": best.probs["subtotal"], "p_tax": best.probs["tax"],
+        "p_total": best.probs["total"],
+        "p_subtotal": best.probs["subtotal"],
+        "p_tax": best.probs["tax"],
         "ocr_conf": ocr_confidence(best.values, confs),
         "views_agree": float(all(a[f] == b[f] for f in SCORED for a in alone for b in alone)),
         "keyword_agrees_total": float(keyword["total"] == best.values["total"]),
         "keyword_agrees_all": float(all(keyword[f] == best.values[f] for f in SCORED)),
         "margin": min(best.margin, 10.0) / 10,
-        "identity_ok": float(ident is True), "identity_fail": float(ident is False),
-        "items_ok": float(matched is True), "items_fail": float(matched is False),
+        "identity_ok": float(ident is True),
+        "identity_fail": float(ident is False),
+        "items_ok": float(matched is True),
+        "items_fail": float(matched is False),
         "repaired": float(best.repaired),
     }
     return {"values": best.values, "features": features, "identity": ident, "items": matched}
