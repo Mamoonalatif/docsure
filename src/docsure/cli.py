@@ -51,7 +51,12 @@ def main(argv: list[str] | None = None) -> None:
 
         from .predict import load_model, read_image
 
-        print(json.dumps(read_image(Image.open(args.image), load_model()), indent=2))
+        try:
+            image = Image.open(args.image)
+            image.load()
+        except OSError as error:  # missing file, or not an image
+            raise SystemExit(f"cannot read {args.image}: {error}") from None
+        print(json.dumps(read_image(image, load_model()), indent=2))
     else:
         import uvicorn
 
