@@ -5,6 +5,13 @@
 A receipt reader that knows when it is unsure. It extracts total, subtotal, tax, service and discount,
 checks them against each other, and either auto-approves the document or puts it in a review queue.
 
+## Screenshot
+
+![Upload page with two read receipts](docs/review-queue.png)
+
+`docsure serve` with two made-up receipts. The second one's numbers do not add up. DocSure says so but still
+auto-approves it: the arithmetic check is one input to the trust score, not a hard rule.
+
 ## Problem
 
 Extraction errors on financial documents are costly and silent. The useful question is not only "what is the
