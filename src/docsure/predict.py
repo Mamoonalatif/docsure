@@ -25,7 +25,8 @@ def decide(views: dict, model: dict) -> dict:
     score = float(model["scorer"].prob(np.array([doc["features"][n] for n in model["features"]])))
     approved = model["threshold"] is not None and score >= model["threshold"]
     reasons = []
-    if doc["identity"] is False:
+    if doc["identity"] is False:  # a hard rule: a total that does not add up is never auto-approved
+        approved = False
         reasons.append("subtotal + tax + service - discount does not equal the total")
     if doc["identity"] is None:
         reasons.append("no subtotal found, so the total cannot be checked")

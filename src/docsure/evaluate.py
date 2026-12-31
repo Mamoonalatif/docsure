@@ -20,7 +20,28 @@ METHODS = {
     "ablation: no joint solving": ("fitted", NAMES, False),
     "ablation: no agreement": ("fitted", GROUPS["confidence"] + GROUPS["arithmetic"], True),
     "ablation: no arithmetic features": ("fitted", GROUPS["confidence"] + GROUPS["agreement"], True),
+    "ablation: no mismatch rule": ("fitted", NAMES, True),
 }
+# DocSure and its other ablations never auto-approve a receipt whose total does not add up.
+NO_RULE = "ablation: no mismatch rule"
+
+
+def blocked_for(method: str, prep: dict) -> np.ndarray:
+    """Receipts the hard rule sends to review whatever their score. Baselines do not use the rule."""
+    spec = METHODS[method]
+    if spec[0] != "fitted" or method == NO_RULE:
+        return np.zeros(len(prep["full"]), dtype=bool)
+    return np.array([d["identity"] is False for d in prep["full" if spec[2] else "norep"]])
+
+
+def thresholds(scores, wrong, blocked, alpha: float) -> dict[str, float]:
+    """Calibrate with the rule in place: a blocked receipt is never approved, so it cannot slip through."""
+    return {
+        # error AMONG approved receipts: only approvable ones can be in that set
+        "ltt": selective_threshold(scores[~blocked], wrong[~blocked], alpha, DELTA),
+        # share of ALL receipts that are approved and wrong: blocked ones stay in the count with zero loss
+        "crc": crc_threshold(scores, wrong & ~blocked, alpha),
+    }
 
 
 def split_ranker_pool(records: list[dict], ranker_size: int) -> tuple[list[dict], list[dict]]:
@@ -65,14 +86,13 @@ def one_split(prep: dict, n: int, seed: int) -> dict:
     out = {}
     for method in METHODS:
         scores, wrong, _ = scores_for(method, prep, fit)
-        s, w = scores[test], wrong[test]
-        row = {"accuracy": float(1 - w.mean()), "aurc": aurc(s, w)}
+        blocked = blocked_for(method, prep)
+        s, w, b = scores[test], wrong[test], blocked[test]
+        # for ranking, blocked receipts go to the back of the queue
+        row = {"accuracy": float(1 - w.mean()), "aurc": aurc(np.where(b, -1.0, s), w)}
         for alpha in ALPHAS:
-            for name, threshold in (
-                ("ltt", selective_threshold(scores[cal], wrong[cal], alpha, DELTA)),
-                ("crc", crc_threshold(scores[cal], wrong[cal], alpha)),
-            ):
-                approved = s >= threshold
+            for name, threshold in thresholds(scores[cal], wrong[cal], blocked[cal], alpha).items():
+                approved = (s >= threshold) & ~b
                 k = f"{name}@{alpha}"
                 row[k + " coverage"] = float(approved.mean())
                 row[k + " joint"] = float((approved & w).mean())
@@ -180,7 +200,8 @@ def run(
         order = np.random.default_rng(0).permutation(len(pool))
         fit, cal = order[: len(pool) // 2], order[len(pool) // 2 :]
         scores, wrong, scorer = scores_for("docsure (full)", prep, fit)
-        threshold = selective_threshold(scores[cal], wrong[cal], 0.10, DELTA)
+        blocked = blocked_for("docsure (full)", prep)
+        threshold = thresholds(scores[cal], wrong[cal], blocked[cal], 0.10)["ltt"]
         save_model.write_text(
             json.dumps(
                 {

@@ -1,16 +1,17 @@
 # DocSure
 
+![DocSure, with its mascot Raseed](docs/banner.svg)
+
 [![CI](https://github.com/Mamoonalatif/docsure/actions/workflows/ci.yml/badge.svg)](https://github.com/Mamoonalatif/docsure/actions/workflows/ci.yml)
 
 A receipt reader that knows when it is unsure. It extracts total, subtotal, tax, service and discount,
 checks them against each other, and either auto-approves the document or puts it in a review queue.
 
-## Screenshot
+## Screenshots
 
-![Upload page with two read receipts](docs/review-queue.png)
+![Upload page with a stats bar and two read receipts](docs/review-queue.png)
 
-`docsure serve` with two made-up receipts. The second one's numbers do not add up. DocSure says so but still
-auto-approves it: the arithmetic check is one input to the trust score, not a hard rule.
+`docsure serve` with two made-up receipts. The second one's numbers do not add up, so it goes to review.
 
 ## Problem
 
@@ -30,7 +31,9 @@ flowchart LR
   S --> C[Trust scorer]
   K --> C
   C --> T{score >= calibrated threshold}
-  T -- yes --> OK[Auto-approve]
+  T -- yes --> M{total adds up?}
+  M -- yes or unknown --> OK[Auto-approve]
+  M -- no --> Q
   T -- no --> Q[Review queue]
 ```
 
@@ -51,6 +54,8 @@ flowchart LR
      documents is at most the target.
    - Conformal risk control: on average, the share of *all* documents that are both approved and wrong is at
      most the target.
+6. **Hard rule.** A receipt whose `subtotal + tax + service - discount` does not equal the total is never
+   auto-approved, whatever its score. Thresholds are calibrated with this rule in place.
 
 ## Prior work
 
@@ -98,30 +103,34 @@ A receipt counts as wrong if total, subtotal or tax is wrong. Values are mean ±
 |---|---|---|---|---|
 | baseline: model confidence | 0.742 | 0.113 ± 0.020 | 0.44 | 0.63 |
 | baseline: arithmetic check only | 0.742 | 0.103 ± 0.016 | 0.03 | 0.67 |
-| **DocSure** | **0.768** | **0.059 ± 0.012** | **0.67** | **0.78** |
-| without joint solving | 0.739 | 0.060 ± 0.011 | 0.65 | 0.78 |
-| without agreement features | 0.768 | 0.062 ± 0.012 | 0.65 | 0.75 |
-| without arithmetic features | 0.768 | 0.071 ± 0.018 | 0.64 | 0.78 |
+| **DocSure** | **0.768** | **0.060 ± 0.011** | **0.68** | **0.77** |
+| without joint solving | 0.739 | 0.063 ± 0.009 | 0.69 | 0.76 |
+| without agreement features | 0.768 | 0.063 ± 0.012 | 0.67 | 0.75 |
+| without arithmetic features | 0.768 | 0.069 ± 0.017 | 0.65 | 0.76 |
+| without the mismatch rule | 0.768 | 0.059 ± 0.012 | 0.67 | 0.78 |
 
 The last two columns use conformal risk control. The measured wrong-and-approved shares stayed under each
-target on average (DocSure: 4.2% and 8.3%).
+target on average (DocSure: 4.1% and 8.3%). "Without arithmetic features" still applies the mismatch rule.
 
 Under the stricter guarantee on error *among auto-approved* receipts:
 
 | target | DocSure share approved | measured error | splits that certified anything | splits over target |
 |---|---|---|---|---|
-| 5% | 0.18 ± 0.21 | 2.8% | 9/20 | 2/20 |
-| 10% | 0.40 ± 0.26 | 3.4% | 19/20 | 0/20 |
-| 20% | 0.78 ± 0.19 | 12.8% | 19/20 | 1/20 |
+| 5% | 0.18 ± 0.21 | 2.5% | 9/20 | 1/20 |
+| 10% | 0.42 ± 0.26 | 3.2% | 19/20 | 0/20 |
+| 20% | 0.77 ± 0.18 | 13.3% | 19/20 | 1/20 |
 
 ### What this shows
 
 - DocSure ranks receipts by trustworthiness better than both baselines, on all 20 splits against model
   confidence.
 - **The one-digit repair does not help.** It changed one receipt out of 469 and that one was still wrong.
-- **Joint solving buys about 3 points of accuracy** (45 receipts fixed, 31 broken) **but no better ranking.**
-  Under the 10% selective target the version without it approves more (0.51 against 0.40).
+- **Joint solving buys about 3 points of accuracy** (45 receipts fixed, 31 broken) **but no clear gain in
+  what can be approved.** Under the 10% selective target the version without it approves more (0.60 against
+  0.42).
 - Agreement features add little. Arithmetic features matter most of the three, mainly in AURC.
+- **The mismatch rule makes little measurable difference** (0.68 against 0.67 approved at 5%, 0.77 against
+  0.78 at 10%). It is there so that a receipt that visibly does not add up is always seen by a person.
 - A 5% guarantee on error among approved receipts is not practical with about 160 calibration receipts:
   more than half the splits could not certify anything.
 - The arithmetic check alone is a strong baseline at loose targets: at 20% it approves 67% with 6.5% error.
@@ -130,7 +139,8 @@ Under the stricter guarantee on error *among auto-approved* receipts:
 
 The first run used a logistic-regression ranker and read 55% of receipts correctly. After seeing that, I
 added context features and switched to boosted trees, choosing between them using only the 500 training
-receipts (400 to fit, 100 to compare). The evaluation receipts had already been seen once, in aggregate.
+receipts (400 to fit, 100 to compare). The evaluation receipts had already been seen once, in aggregate. The mismatch rule was added later, after a
+demo receipt that did not add up was auto-approved; the table shows the result with and without it.
 
 ## Licence
 

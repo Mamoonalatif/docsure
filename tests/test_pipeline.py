@@ -31,6 +31,17 @@ def test_end_to_end_evaluation_saves_a_usable_model(tmp_path):
     assert decision["fields"]["total"] == fresh["truth"]["total"]
 
 
+def test_total_that_does_not_add_up_is_never_auto_approved(tmp_path):
+    model_path = tmp_path / "model.json"
+    evaluate.run([receipt(i) for i in range(200)], tmp_path, seeds=2, ranker_size=60, save_model=model_path)
+    model = load_model(model_path) | {"threshold": 0.0}  # approve any score, so only the rule can stop it
+    assert decide(receipt(999)["views"], model)["auto_approved"]
+    bad = receipt(999, total_text="999,000")
+    decision = decide(bad["views"], model)
+    assert not decision["auto_approved"]
+    assert any("does not equal the total" in n for n in decision["notes"])
+
+
 def test_ranker_receipts_are_never_evaluated():
     records = [receipt(i) for i in range(20)]
     train, pool = evaluate.split_ranker_pool(records, 8)
