@@ -1,5 +1,7 @@
 # DocSure
 
+[![CI](https://github.com/Mamoonalatif/docsure/actions/workflows/ci.yml/badge.svg)](https://github.com/Mamoonalatif/docsure/actions/workflows/ci.yml)
+
 A receipt reader that knows when it is unsure. It extracts total, subtotal, tax, service and discount,
 checks them against each other, and either auto-approves the document or puts it in a review queue.
 
